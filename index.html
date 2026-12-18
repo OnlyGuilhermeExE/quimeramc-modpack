@@ -1,36 +1,529 @@
 <!doctype html>
 <html lang="pt-BR">
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>QuimeraMC Launcher</title>
 <style>
-  :root { --roxo: #a56bff; --laranja: #ff8a3d; --fundo: #14101c; --texto: #e8e2f4; }
-  * { box-sizing: border-box; }
-  body { margin: 0; height: 100vh; background: radial-gradient(circle at 20% 0%, #2a1f45, var(--fundo) 60%); color: var(--texto);
-    font: 15px system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
-  h1 { margin: 0; font-size: 34px; background: linear-gradient(90deg, var(--roxo), var(--laranja)); -webkit-background-clip: text; color: transparent; }
-  p.sub { margin: 0; color: #b9aed0; }
-  button { border: 0; border-radius: 12px; padding: 14px 44px; font-size: 18px; font-weight: 700; color: #fff; cursor: pointer;
-    background: linear-gradient(90deg, var(--roxo), var(--laranja)); }
-  button:disabled { opacity: .5; cursor: default; }
-  .barra { width: 380px; height: 8px; border-radius: 6px; background: #2a2238; overflow: hidden; }
-  .barra div { height: 100%; width: 0; background: linear-gradient(90deg, var(--roxo), var(--laranja)); transition: width .2s; }
-  #texto { min-height: 22px; color: #b9aed0; text-align: center; padding: 0 24px; }
-  #texto.erro { color: #ff7a7a; }
-  small { color: #7d7392; }
+  /* ---------- temas: Auto (os dois lados), Arcano e Industrial ---------- */
+  :root { --a: #a56bff; --b: #ff8a3d; --ar: 165,107,255; --br: 255,138,61;
+    --fundo: #0b0813; --vidro: rgba(24, 17, 40, .62); --vidro2: rgba(255,255,255,.05); --borda: rgba(255,255,255,.09);
+    --texto: #f1ecfb; --suave: #a79bc2; --fraco: #6f6585; --ok: #55e08a; --erro: #ff6b6b; --grad: linear-gradient(100deg, var(--a), var(--b)); }
+  body[data-tema="arcano"] { --a: #a56bff; --b: #5f9bff; --ar: 165,107,255; --br: 95,155,255; --fundo: #090a18; }
+  body[data-tema="industrial"] { --a: #ff8a3d; --b: #ffc247; --ar: 255,138,61; --br: 255,194,71; --fundo: #130c08; --vidro: rgba(36, 22, 14, .62); }
+
+  * { box-sizing: border-box; user-select: none; -webkit-font-smoothing: antialiased; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: var(--fundo); color: var(--texto); font: 15px 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+    display: grid; grid-template-columns: 252px 1fr; transition: background .6s; }
+  #fundo { position: fixed; inset: 0; z-index: 0; }
+  .aurora { position: fixed; z-index: 0; border-radius: 50%; filter: blur(110px); pointer-events: none; transition: transform .9s cubic-bezier(.2,.8,.2,1), background .6s; }
+  .aurora.a { width: 640px; height: 640px; left: -180px; top: -220px; background: var(--a); opacity: .38; }
+  .aurora.b { width: 560px; height: 560px; right: -160px; bottom: -240px; background: var(--b); opacity: .26; }
+  body.sem-anim *, body.sem-anim *::before, body.sem-anim *::after { animation: none !important; }
+
+  /* barra de título */
+  #topo { position: fixed; top: 0; left: 0; right: 0; height: 38px; z-index: 20; display: flex; justify-content: flex-end; -webkit-app-region: drag; }
+  #topo .botoes { display: flex; -webkit-app-region: no-drag; height: 100%; }
+  #topo button { width: 48px; border: 0; background: transparent; color: var(--suave); font-size: 15px; cursor: pointer; transition: .15s; }
+  #topo button:hover { background: rgba(255,255,255,.09); color: #fff; } #topo button.fechar:hover { background: #e5484d; }
+
+  /* menu lateral */
+  nav { position: relative; z-index: 3; margin: 14px 0 14px 14px; padding: 18px 14px 14px; display: flex; flex-direction: column; gap: 4px;
+    border-radius: 22px; background: var(--vidro); border: 1px solid var(--borda); backdrop-filter: blur(22px); box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+  .marca { display: flex; align-items: center; gap: 12px; margin: 0 6px 20px; }
+  .marca svg { width: 40px; height: 40px; flex: none; filter: drop-shadow(0 0 12px rgba(var(--ar), .7)); animation: gira 28s linear infinite; }
+  .marca b { display: block; font-size: 21px; font-weight: 800; letter-spacing: .01em; background: var(--grad); -webkit-background-clip: text; color: transparent; line-height: 1.1; }
+  .marca small { color: var(--fraco); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; }
+  @keyframes gira { to { transform: rotate(360deg); } }
+  nav .item { position: relative; display: flex; align-items: center; gap: 13px; padding: 12px 14px; border-radius: 14px; border: 0; background: transparent;
+    color: var(--suave); font: inherit; font-weight: 600; cursor: pointer; text-align: left; transition: .2s; }
+  nav .item:hover { background: var(--vidro2); color: #fff; transform: translateX(3px); }
+  nav .item.ativo { background: linear-gradient(90deg, rgba(var(--ar), .28), rgba(var(--br), .10)); color: #fff; }
+  nav .item.ativo::before { content: ''; position: absolute; left: -14px; top: 22%; bottom: 22%; width: 4px; border-radius: 0 4px 4px 0; background: var(--grad); box-shadow: 0 0 14px var(--a); }
+  nav .item svg { width: 20px; height: 20px; flex: none; }
+  nav .item kbd { margin-left: auto; font: 600 10px 'Segoe UI'; color: var(--fraco); border: 1px solid var(--borda); border-radius: 5px; padding: 1px 5px; }
+  .espaco { flex: 1; }
+  .links { display: flex; gap: 6px; margin-bottom: 10px; }
+  .links button { flex: 1; padding: 8px 0; font: 600 12px inherit; font-family: inherit; border-radius: 10px; border: 1px solid var(--borda); background: var(--vidro2); color: var(--suave); cursor: pointer; transition: .15s; }
+  .links button:hover { color: #fff; border-color: var(--a); background: rgba(var(--ar), .14); }
+  .conta { display: flex; align-items: center; gap: 11px; padding: 10px; border-radius: 16px; background: var(--vidro2); border: 1px solid var(--borda); cursor: pointer; transition: .2s; }
+  .conta:hover { border-color: var(--a); }
+  .conta canvas { width: 42px; height: 42px; border-radius: 11px; image-rendering: pixelated; background: #231a36; flex: none; box-shadow: 0 0 0 2px rgba(var(--ar), .5); }
+  .conta b { display: block; font-size: 14px; } .conta small { color: var(--suave); font-size: 11px; }
+
+  /* conteúdo */
+  main { position: relative; z-index: 2; overflow: hidden; }
+  section { position: absolute; inset: 44px 34px 24px 30px; opacity: 0; pointer-events: none; transform: translateY(18px) scale(.99); filter: blur(4px); transition: .4s cubic-bezier(.2,.8,.2,1); overflow-y: auto; padding-right: 4px; }
+  section::-webkit-scrollbar { width: 6px; } section::-webkit-scrollbar-thumb { background: rgba(var(--ar), .4); border-radius: 8px; }
+  section.ativa { opacity: 1; pointer-events: auto; transform: none; filter: none; }
+  h2 { margin: 0 0 4px; font-size: 30px; letter-spacing: -.01em; } .sub { color: var(--suave); margin: 0 0 20px; }
+  .cartao { background: var(--vidro); border: 1px solid var(--borda); border-radius: 20px; padding: 22px; backdrop-filter: blur(16px); box-shadow: 0 10px 36px rgba(0,0,0,.28); }
+
+  /* jogar */
+  .heroi { position: relative; overflow: hidden; height: 292px; display: flex; flex-direction: column; justify-content: center; padding: 30px 34px;
+    background: linear-gradient(120deg, rgba(var(--ar), .22), rgba(var(--br), .10) 60%, transparent), var(--vidro); }
+  .heroi .sigilos { position: absolute; right: -40px; top: 50%; width: 400px; height: 400px; transform: translateY(-50%); pointer-events: none; }
+  .sigilos svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .sigilos .arc { animation: gira 50s linear infinite; opacity: .5; } .sigilos .eng { animation: gira 36s linear infinite reverse; opacity: .38; transform-origin: 50% 50%; }
+  .heroi .selo { display: inline-flex; align-items: center; gap: 8px; width: fit-content; padding: 6px 14px; border-radius: 99px; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--b); background: rgba(var(--br), .12); border: 1px solid rgba(var(--br), .35); margin-bottom: 14px; }
+  .heroi h1 { margin: 0; font-size: 62px; line-height: .98; letter-spacing: -.025em; font-weight: 800; }
+  .heroi h1 span { background: linear-gradient(90deg, #fff, var(--a) 45%, var(--b)); -webkit-background-clip: text; color: transparent; background-size: 200% 100%; animation: brilha 6s ease-in-out infinite; }
+  @keyframes brilha { 50% { background-position: 100% 0; } }
+  .heroi p { margin: 12px 0 0; font-size: 17px; color: var(--suave); max-width: 460px; }
+  .linhaSrv { display: flex; align-items: center; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+  .pilula { display: inline-flex; align-items: center; gap: 9px; padding: 8px 16px; border-radius: 99px; font-size: 13px; background: rgba(0,0,0,.28); border: 1px solid var(--borda); }
+  .ponto { width: 9px; height: 9px; border-radius: 50%; background: #777; flex: none; } .ponto.on { background: var(--ok); box-shadow: 0 0 10px var(--ok); animation: pulsa 2s infinite; } .ponto.off { background: var(--erro); }
+  @keyframes pulsa { 50% { opacity: .4; } }
+  button.mini { border: 1px solid var(--borda); background: rgba(0,0,0,.28); color: var(--texto); padding: 8px 14px; border-radius: 99px; font: 600 13px inherit; font-family: inherit; cursor: pointer; transition: .15s; }
+  button.mini:hover { border-color: var(--a); background: rgba(var(--ar), .18); }
+
+  .acao { display: flex; align-items: center; gap: 24px; margin-top: 18px; }
+  button.jogar { position: relative; overflow: hidden; border: 0; border-radius: 18px; padding: 22px 76px; font: 800 25px inherit; font-family: inherit; letter-spacing: .06em; color: #fff; cursor: pointer;
+    background: var(--grad); box-shadow: 0 10px 40px rgba(var(--ar), .5); transition: .25s; }
+  button.jogar::after { content: ''; position: absolute; top: 0; bottom: 0; width: 60px; left: -90px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); transform: skewX(-20deg); }
+  button.jogar:hover:not(:disabled) { transform: translateY(-4px) scale(1.03); box-shadow: 0 18px 54px rgba(var(--br), .55); }
+  button.jogar:hover:not(:disabled)::after { left: 120%; transition: left .7s; }
+  button.jogar:disabled { opacity: .55; cursor: default; filter: saturate(.5); }
+  .estado { flex: 1; min-width: 0; }
+  #texto { color: var(--suave); min-height: 22px; margin-bottom: 10px; font-size: 14px; } #texto.erro { color: var(--erro); }
+  .barra { height: 10px; border-radius: 8px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .barra div { height: 100%; width: 0; border-radius: 8px; background: var(--grad); transition: width .3s; position: relative; }
+  .barra div.vai::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent); animation: passa 1.2s infinite; }
+  @keyframes passa { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  .infos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+  .info { padding: 16px 18px 12px; position: relative; overflow: hidden; } .info small { color: var(--suave); display: block; margin-bottom: 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+  .info b { font-size: 22px; } .info canvas { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 38px; opacity: .85; }
+
+  /* ranking */
+  .abas { display: inline-flex; padding: 4px; border-radius: 14px; background: var(--vidro2); border: 1px solid var(--borda); margin-bottom: 18px; }
+  .abas button { border: 0; background: transparent; color: var(--suave); padding: 9px 20px; border-radius: 10px; cursor: pointer; font: 600 14px inherit; font-family: inherit; transition: .2s; }
+  .abas button.on { background: var(--grad); color: #fff; box-shadow: 0 4px 16px rgba(var(--ar), .4); }
+  .podio { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 14px; align-items: end; margin-bottom: 16px; }
+  .degrau { text-align: center; padding: 18px 12px 16px; border-radius: 20px; background: var(--vidro); border: 1px solid var(--borda); position: relative; animation: sobe .5s backwards; }
+  .degrau.p1 { padding-top: 26px; padding-bottom: 22px; border-color: rgba(255,214,102,.5); box-shadow: 0 0 40px rgba(255,214,102,.14); animation-delay: .1s; }
+  .degrau.p2 { animation-delay: .2s; } .degrau.p3 { animation-delay: .3s; }
+  @keyframes sobe { from { opacity: 0; transform: translateY(24px); } }
+  .medalha { width: 38px; height: 38px; margin: 0 auto 8px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #1a1205; background: #c9ced6; }
+  .p1 .medalha { background: linear-gradient(135deg, #ffe58a, #ffb52e); } .p3 .medalha { background: linear-gradient(135deg, #e7a977, #b9743f); }
+  .degrau b { display: block; font-size: 17px; } .degrau small { color: var(--suave); } .degrau .val { margin-top: 6px; font-size: 20px; font-weight: 800; color: var(--b); }
+  .lista { display: flex; flex-direction: column; gap: 6px; }
+  .rank { display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 12px; padding: 11px 16px; border-radius: 14px; background: var(--vidro); border: 1px solid var(--borda); animation: sobe .4s backwards; }
+  .rank.eu { border-color: var(--a); box-shadow: 0 0 22px rgba(var(--ar), .25); }
+  .rank .pos { color: var(--fraco); font-weight: 800; } .rank .val { font-weight: 800; color: var(--b); }
+  .lado { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 6px; margin-left: 8px; vertical-align: 2px; }
+  .lado.Arcano { background: rgba(165,107,255,.2); color: #c4a2ff; } .lado.Industrial { background: rgba(255,138,61,.2); color: #ffab6e; }
+  .vazio { text-align: center; color: var(--suave); padding: 40px 0; }
+
+  /* skin */
+  .skin-grid { display: grid; grid-template-columns: 310px 1fr; gap: 20px; }
+  .palco { height: 430px; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden;
+    background: radial-gradient(circle at 50% 78%, rgba(var(--ar), .42), transparent 62%), var(--vidro); }
+  .palco::after { content: ''; position: absolute; bottom: 52px; width: 160px; height: 24px; border-radius: 50%; background: rgba(0,0,0,.5); filter: blur(7px); }
+  #boneco { image-rendering: pixelated; width: 176px; height: 352px; position: relative; z-index: 1; animation: flutua 3.4s ease-in-out infinite; transition: transform .5s; }
+  #boneco.vira { transform: rotateY(90deg) scale(.96); }
+  @keyframes flutua { 50% { translate: 0 -10px; } }
+  .rotulo { position: absolute; top: 14px; left: 16px; font-size: 11px; color: var(--suave); letter-spacing: .14em; text-transform: uppercase; z-index: 2; }
+  .girar { position: absolute; top: 10px; right: 12px; z-index: 2; }
+  .passos { display: flex; flex-direction: column; gap: 18px; } .passo b { display: block; margin-bottom: 9px; } .passo small { color: var(--suave); }
+  .seg { display: inline-flex; padding: 4px; border-radius: 12px; background: var(--vidro2); border: 1px solid var(--borda); }
+  .seg button { border: 0; background: transparent; color: var(--suave); padding: 9px 18px; border-radius: 9px; cursor: pointer; font: 600 14px inherit; font-family: inherit; transition: .2s; }
+  .seg button.on { background: var(--grad); color: #fff; }
+  button.btn { border: 1px solid var(--borda); background: var(--vidro2); color: var(--texto); padding: 12px 22px; border-radius: 12px; font: 600 15px inherit; font-family: inherit; cursor: pointer; transition: .15s; }
+  button.btn:hover:not(:disabled) { border-color: var(--a); background: rgba(var(--ar), .16); }
+  button.btn.forte { border: 0; background: var(--grad); color: #fff; box-shadow: 0 6px 24px rgba(var(--ar), .4); }
+  button.btn:disabled { opacity: .45; cursor: default; }
+  #msgSkin { min-height: 20px; font-size: 14px; color: var(--suave); } #msgSkin.erro { color: var(--erro); } #msgSkin.ok { color: var(--ok); }
+
+  /* chat */
+  .chat { height: 410px; display: flex; flex-direction: column; padding: 14px; }
+  #msgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding: 4px 6px 8px; user-select: text; }
+  #msgs::-webkit-scrollbar { width: 6px; } #msgs::-webkit-scrollbar-thumb { background: rgba(var(--ar), .4); border-radius: 8px; }
+  .msg { font-size: 14px; line-height: 1.45; animation: entra .25s ease-out; word-break: break-word; }
+  .msg.antiga { opacity: .65; } .msg.evento { color: var(--fraco); font-style: italic; font-size: 13px; }
+  .msg .quem { font-weight: 700; margin-right: 4px; } .msg .hora { color: var(--fraco); font-size: 11px; margin-right: 8px; }
+  #msgs[data-f="jogo"] .msg:not(.o-jogo):not(.o-launcher), #msgs[data-f="discord"] .msg:not(.o-discord) { display: none; }
+  .tag { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; margin-right: 6px; vertical-align: 1px; }
+  .tag.jogo { background: rgba(85,224,138,.18); color: var(--ok); } .tag.discord { background: rgba(120,140,255,.2); color: #9cabff; }
+  .tag.launcher { background: rgba(var(--br), .2); color: var(--b); } .tag.evento { background: rgba(255,255,255,.08); color: var(--fraco); }
+  @keyframes entra { from { opacity: 0; transform: translateY(6px); } }
+  #formChat { display: flex; gap: 10px; padding-top: 12px; border-top: 1px solid var(--borda); }
+  #digitar { flex: 1; background: var(--vidro2); border: 1px solid var(--borda); border-radius: 12px; color: var(--texto); padding: 12px 16px; font-size: 15px; outline: none; user-select: text; transition: .15s; }
+  #digitar:focus { border-color: var(--a); box-shadow: 0 0 0 3px rgba(var(--ar), .18); }
+  #chatAviso { min-height: 18px; font-size: 13px; color: var(--erro); margin-top: 6px; }
+  .estadoChat { color: var(--suave); }
+  .nova { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 99px; font-size: 11px; font-weight: 800; background: var(--b); color: #1a1205; display: none; text-align: center; }
+  .nova.on { display: inline-block; }
+
+  /* ajustes */
+  .linha { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 0; border-bottom: 1px solid var(--borda); }
+  .linha:last-child { border: 0; } .linha b { display: block; } .linha small { color: var(--suave); }
+  input[type=range] { width: 260px; accent-color: var(--a); height: 6px; cursor: pointer; }
+  #ramVal { min-width: 58px; text-align: right; font-weight: 800; font-size: 20px; color: var(--b); }
+  .temas { display: flex; gap: 10px; }
+  .tema { width: 96px; padding: 10px 6px 8px; border-radius: 14px; border: 2px solid var(--borda); background: var(--vidro2); cursor: pointer; text-align: center; font: 600 12px inherit; font-family: inherit; color: var(--suave); transition: .2s; }
+  .tema i { display: block; height: 30px; border-radius: 8px; margin-bottom: 7px; }
+  .tema[data-t="auto"] i { background: linear-gradient(100deg, #a56bff, #ff8a3d); } .tema[data-t="arcano"] i { background: linear-gradient(100deg, #a56bff, #5f9bff); } .tema[data-t="industrial"] i { background: linear-gradient(100deg, #ff8a3d, #ffc247); }
+  .tema.on { border-color: var(--a); color: #fff; box-shadow: 0 0 20px rgba(var(--ar), .3); } .tema:hover { transform: translateY(-2px); }
+  .chave { position: relative; width: 50px; height: 28px; border-radius: 99px; border: 0; background: rgba(255,255,255,.14); cursor: pointer; transition: .2s; flex: none; }
+  .chave::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: .2s; }
+  .chave.on { background: var(--grad); } .chave.on::after { left: 25px; }
+  .rodape { margin: 14px 0 6px; color: var(--fraco); font-size: 12px; }
+
+  /* aviso rápido */
+  #aviso { position: fixed; z-index: 30; left: 50%; bottom: 26px; transform: translate(-50%, 30px); opacity: 0; pointer-events: none; padding: 12px 22px; border-radius: 14px;
+    background: rgba(20,14,34,.95); border: 1px solid var(--a); box-shadow: 0 10px 40px rgba(0,0,0,.5); font-weight: 600; transition: .35s cubic-bezier(.2,.8,.2,1); }
+  #aviso.on { opacity: 1; transform: translate(-50%, 0); }
 </style>
-<h1>QuimeraMC</h1>
-<p class="sub">Onde a magia encontra a máquina</p>
-<button id="jogar">Jogar</button>
-<div class="barra"><div id="progresso"></div></div>
-<div id="texto">Clique em Jogar para entrar com a sua conta Microsoft.</div>
-<small>Código aberto · github.com/OnlyGuilhermeExE/quimeramc-modpack</small>
+
+<canvas id="fundo"></canvas><div class="aurora a" id="auA"></div><div class="aurora b" id="auB"></div>
+
+<div id="topo"><div class="botoes"><button id="min" title="Minimizar">&#8212;</button><button id="fechar" class="fechar" title="Fechar">&#10005;</button></div></div>
+
+<nav>
+  <div class="marca">
+    <svg viewBox="0 0 100 100" fill="none" stroke-width="3"><defs><linearGradient id="gm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a56bff"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient></defs>
+      <circle cx="50" cy="50" r="44" stroke="url(#gm)"/><polygon points="50,12 84,70 16,70" stroke="url(#gm)"/><polygon points="50,88 16,30 84,30" stroke="url(#gm)" opacity=".6"/><circle cx="50" cy="50" r="8" fill="url(#gm)" stroke="none"/></svg>
+    <div><b>QuimeraMC</b><small>Launcher</small></div>
+  </div>
+  <button class="item ativo" data-aba="jogar"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Jogar<kbd>Ctrl 1</kbd></button>
+  <button class="item" data-aba="ranking"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Ranking<kbd>Ctrl 2</kbd></button>
+  <button class="item" data-aba="skin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/></svg>Skin<kbd>Ctrl 3</kbd></button>
+  <button class="item" data-aba="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Chat<span class="nova" id="novas"></span></button>
+  <button class="item" data-aba="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2.2" fill="#14101c"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.2" fill="#14101c"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="8" cy="18" r="2.2" fill="#14101c"/></svg>Ajustes<kbd>Ctrl 5</kbd></button>
+  <div class="espaco"></div>
+  <div class="links"><button data-link="discord">Discord</button><button data-link="site">Site</button><button data-link="codigo">Código</button></div>
+  <div class="conta" id="conta"><canvas id="rosto" width="8" height="8"></canvas><div><b id="nomeConta">Entrar</b><small id="subConta">Conta Microsoft</small></div></div>
+</nav>
+
+<main>
+  <section id="aba-jogar" class="ativa">
+    <div class="cartao heroi">
+      <div class="sigilos">
+        <svg class="arc" viewBox="0 0 200 200" fill="none" stroke="#a56bff" stroke-width="1.2"><circle cx="100" cy="100" r="94"/><circle cx="100" cy="100" r="76" stroke-dasharray="3 5"/><polygon points="100,16 172,140 28,140"/><polygon points="100,184 28,60 172,60"/><circle cx="100" cy="100" r="14"/></svg>
+        <svg class="eng" viewBox="0 0 200 200" fill="none" stroke="#ff8a3d" stroke-width="1.4"><circle cx="100" cy="100" r="58"/><circle cx="100" cy="100" r="30"/><g stroke-width="10" stroke-dasharray="9 12.3"><circle cx="100" cy="100" r="66" /></g></svg>
+      </div>
+      <span class="selo">Arcano &#9876; Industrial</span>
+      <h1><span id="saudacao">QuimeraMC</span></h1>
+      <p id="lema">Arcanos e Industriais em guerra. Escolha o seu lado.</p>
+      <div class="linhaSrv"><div class="pilula"><span class="ponto" id="ponto"></span><span id="srv">Verificando o servidor...</span></div><button class="mini" id="copiarIp">Copiar IP</button></div>
+    </div>
+    <div class="acao">
+      <button class="jogar" id="jogar">JOGAR</button>
+      <div class="estado"><div id="texto">Clique em Jogar para entrar com a sua conta Microsoft.</div><div class="barra"><div id="progresso"></div></div></div>
+    </div>
+    <div class="infos">
+      <div class="cartao info"><small>Jogadores online</small><b id="onl">-</b><canvas id="gOnl" width="260" height="38"></canvas></div>
+      <div class="cartao info"><small>Resposta do servidor</small><b id="ping">-</b><canvas id="gPing" width="260" height="38"></canvas></div>
+      <div class="cartao info"><small>Versão</small><b>1.7.10 · Forge</b></div>
+    </div>
+  </section>
+
+  <section id="aba-ranking">
+    <h2>Ranking</h2><p class="sub">Os melhores do servidor. Atualiza sozinho.</p>
+    <div class="abas" id="abasRank"><button data-r="segundos" class="on">Tempo jogado</button><button data-r="kills">Abates</button><button data-r="mortes">Mortes</button></div>
+    <div id="rankConteudo"><div class="vazio">Carregando...</div></div>
+  </section>
+
+  <section id="aba-skin">
+    <h2>Skin</h2><p class="sub">Veja como você aparece no jogo e troque a skin da sua conta sem sair do launcher.</p>
+    <div class="skin-grid">
+      <div class="cartao palco"><span class="rotulo" id="rotuloSkin">Skin atual</span><button class="mini girar" id="girar">Ver costas</button><canvas id="boneco" width="16" height="32"></canvas></div>
+      <div class="cartao passos">
+        <div class="passo"><b>1. Escolha o arquivo</b><button class="btn" id="escolher">Escolher PNG...</button> <small id="arq"></small>
+          <div style="margin-top:6px"><small>PNG de 64x64 (ou 64x32), até 24 KB. Você vê a prévia antes de aplicar.</small></div></div>
+        <div class="passo"><b>2. Modelo dos braços</b>
+          <div class="seg" id="modelo"><button data-m="classic" class="on">Normal (Steve)</button><button data-m="slim">Fino (Alex)</button></div></div>
+        <div class="passo"><b>3. Aplicar na conta</b><button class="btn forte" id="aplicar" disabled>Aplicar skin</button></div>
+        <div id="msgSkin"></div>
+        <small>A troca vale para a sua conta Minecraft inteira e vai direto para a Mojang. Para outros jogadores verem, o servidor precisa estar em modo online.</small>
+      </div>
+    </div>
+  </section>
+
+  <section id="aba-chat">
+    <h2>Chat</h2><p class="sub">Jogo e Discord no mesmo lugar. <span id="chatEstado" class="estadoChat">conectando...</span></p>
+    <div class="abas" id="abasChat"><button data-f="tudo" class="on">Tudo</button><button data-f="jogo">Jogo</button><button data-f="discord">Discord</button></div>
+    <div class="cartao chat">
+      <div id="msgs" data-f="tudo"></div>
+      <form id="formChat" autocomplete="off"><input id="digitar" maxlength="220" placeholder="Escreva uma mensagem para o jogo e o Discord..."><button class="btn forte" id="enviarChat">Enviar</button></form>
+      <div id="chatAviso"></div>
+    </div>
+  </section>
+
+  <section id="aba-ajustes">
+    <h2>Ajustes</h2><p class="sub">Deixe o jogo e o launcher do seu jeito.</p>
+    <div class="cartao">
+      <div class="linha"><div><b>Tema</b><small>Escolha o seu lado ou deixe os dois.</small></div>
+        <div class="temas" id="temas"><button class="tema on" data-t="auto"><i></i>Os dois</button><button class="tema" data-t="arcano"><i></i>Arcano</button><button class="tema" data-t="industrial"><i></i>Industrial</button></div></div>
+      <div class="linha"><div><b>Memória (RAM) do jogo</b><small id="ramDica">Mais memória evita travadas, mas não use tudo do seu PC.</small></div>
+        <div style="display:flex;align-items:center;gap:14px"><input type="range" id="ram" min="2" max="16" step="1"><span id="ramVal">4 GB</span></div></div>
+      <div class="linha"><div><b>Fechar ao abrir o jogo</b><small>O launcher some da tela quando o Minecraft abre e reaparece quando você fechar o jogo.</small></div><button class="chave on" id="chMin"></button></div>
+      <div class="linha"><div><b>Console do jogo</b><small>Abre uma janela de console ao clicar em Jogar, igual ao Technic.</small></div>
+        <div style="display:flex;align-items:center;gap:12px"><button class="btn" id="abrirConsole">Abrir agora</button><button class="chave on" id="chCons"></button></div></div>
+      <div class="linha"><div><b>Animações</b><small>Desligue em PCs fracos para o launcher ficar mais leve.</small></div><button class="chave on" id="chAnim"></button></div>
+      <div class="linha"><div><b>Pasta do jogo</b><small>Mods, configurações e o registro do jogo (launcher.log).</small></div><button class="btn" id="pasta">Abrir pasta</button></div>
+      <div class="linha"><div><b>Conta Microsoft</b><small id="contaTxt">Você ainda não entrou.</small></div><button class="btn" id="sairConta">Sair da conta</button></div>
+      <div class="linha"><div><b>Servidor</b><small id="srvEnd"></small></div></div>
+    </div>
+    <div class="rodape">Código aberto · github.com/OnlyGuilhermeExE/quimeramc-modpack</div>
+  </section>
+</main>
+<div id="aviso"></div>
+
 <script>
-  const botao = document.getElementById('jogar'), texto = document.getElementById('texto'), barra = document.getElementById('progresso');
-  quimera.aoStatus((d) => {
+  const $ = (id) => document.getElementById(id);
+  const q = quimera;
+  let ajustes = { tema: 'auto', minimizar: true, animacoes: true, console: true };
+
+  const aviso = (t) => { const a = $('aviso'); a.textContent = t; a.classList.add('on'); clearTimeout(aviso.t); aviso.t = setTimeout(() => a.classList.remove('on'), 2600); };
+
+  // ----- fundo: brasas na cor do tema + aurora que segue o mouse -----
+  const cv = $('fundo'), cx = cv.getContext('2d');
+  function ajustarFundo() { cv.width = innerWidth; cv.height = innerHeight; }
+  ajustarFundo(); addEventListener('resize', ajustarFundo);
+  const cor = (n) => getComputedStyle(document.body).getPropertyValue(n).trim() || '165,107,255';
+  const nova = (alto) => ({ x: Math.random() * cv.width, y: alto ? cv.height + 10 : Math.random() * cv.height, r: 1 + Math.random() * 2.6,
+    v: .25 + Math.random() * .75, d: (Math.random() - .5) * .35, l: Math.random() < .55, a: .25 + Math.random() * .5 });
+  const brasas = Array.from({ length: 80 }, () => nova(false));
+  let cA = '165,107,255', cB = '255,138,61';
+  (function desenhar() {
+    if (ajustes.animacoes) {
+      cx.clearRect(0, 0, cv.width, cv.height);
+      for (const b of brasas) {
+        b.y -= b.v; b.x += b.d + Math.sin(b.y / 40) * .15;
+        if (b.y < -10) Object.assign(b, nova(true));
+        const c = b.l ? cA : cB;
+        cx.beginPath(); cx.fillStyle = `rgba(${c},${b.a})`; cx.shadowColor = `rgba(${c},.9)`; cx.shadowBlur = 10;
+        cx.arc(b.x, b.y, b.r, 0, 6.283); cx.fill();
+      }
+    } else cx.clearRect(0, 0, cv.width, cv.height);
+    requestAnimationFrame(desenhar);
+  })();
+  addEventListener('mousemove', (e) => {
+    if (!ajustes.animacoes) return;
+    const x = (e.clientX / innerWidth - .5), y = (e.clientY / innerHeight - .5);
+    $('auA').style.transform = `translate(${x * 70}px, ${y * 50}px)`; $('auB').style.transform = `translate(${x * -60}px, ${y * -40}px)`;
+  });
+
+  function aplicarTema() {
+    document.body.dataset.tema = ajustes.tema; document.body.classList.toggle('sem-anim', !ajustes.animacoes);
+    cA = cor('--ar'); cB = cor('--br');
+    document.querySelectorAll('.tema').forEach((b) => b.classList.toggle('on', b.dataset.t === ajustes.tema));
+    $('chCons').classList.toggle('on', ajustes.console); $('chMin').classList.toggle('on', ajustes.minimizar); $('chAnim').classList.toggle('on', ajustes.animacoes);
+    desenharGraficos();
+  }
+
+  // ----- barra de título e navegação -----
+  $('min').onclick = () => q.minimizar(); $('fechar').onclick = () => q.sair();
+  const ABAS = ['jogar', 'ranking', 'skin', 'chat', 'ajustes'];
+  function irPara(nome) {
+    document.querySelectorAll('nav .item').forEach((x) => x.classList.toggle('ativo', x.dataset.aba === nome));
+    document.querySelectorAll('section').forEach((s) => s.classList.toggle('ativa', s.id === 'aba-' + nome));
+    if (nome === 'ranking') carregarRanking();
+    if (nome === 'chat') { naoLidas = 0; $('novas').classList.remove('on'); caixa.scrollTop = caixa.scrollHeight; setTimeout(() => $('digitar').focus(), 400); }
+  }
+  document.querySelectorAll('nav .item').forEach((b) => b.onclick = () => irPara(b.dataset.aba));
+  document.querySelectorAll('[data-link]').forEach((b) => b.onclick = () => q.link(b.dataset.link));
+  addEventListener('keydown', (e) => { if (e.ctrlKey && /^[1-5]$/.test(e.key)) { e.preventDefault(); irPara(ABAS[Number(e.key) - 1]); } });
+
+  // ----- desenho da skin (frente e costas) -----
+  function carregar(src) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); }
+  function desenharSkin(canvas, img, slim, costas) {
+    const c = canvas.getContext('2d'); c.clearRect(0, 0, 16, 32); c.imageSmoothingEnabled = false;
+    const novo = img.height === 64, aw = slim ? 3 : 4;
+    const p = (sx, sy, w, h, dx, dy, espelho) => {
+      if (!espelho) return c.drawImage(img, sx, sy, w, h, dx, dy, w, h);
+      c.save(); c.translate(dx + w, dy); c.scale(-1, 1); c.drawImage(img, sx, sy, w, h, 0, 0, w, h); c.restore();
+    };
+    if (!costas) {
+      p(8, 8, 8, 8, 4, 0); p(20, 20, 8, 12, 4, 8);
+      p(44, 20, aw, 12, 4 - aw, 8);
+      novo ? p(36, 52, aw, 12, 12, 8) : p(44, 20, aw, 12, 12, 8, true);
+      p(4, 20, 4, 12, 4, 20);
+      novo ? p(20, 52, 4, 12, 8, 20) : p(4, 20, 4, 12, 8, 20, true);
+      if (novo) { p(20, 36, 8, 12, 4, 8); p(44, 36, aw, 12, 4 - aw, 8); p(52, 52, aw, 12, 12, 8); p(4, 36, 4, 12, 4, 20); p(4, 52, 4, 12, 8, 20); }
+      p(40, 8, 8, 8, 4, 0);
+    } else {
+      // de costas: o braço esquerdo do jogador aparece à esquerda de quem olha
+      const bd = slim ? 51 : 52, be = slim ? 43 : 44;      // costas do braço direito / esquerdo (formato novo)
+      p(24, 8, 8, 8, 4, 0); p(32, 20, 8, 12, 4, 8);
+      novo ? p(be, 52, aw, 12, 4 - aw, 8) : p(bd, 20, aw, 12, 4 - aw, 8, true);
+      p(bd, 20, aw, 12, 12, 8);
+      novo ? p(28, 52, 4, 12, 4, 20) : p(12, 20, 4, 12, 4, 20, true);
+      p(12, 20, 4, 12, 8, 20);
+      if (novo) { p(32, 36, 8, 12, 4, 8); p(slim ? 59 : 60, 52, aw, 12, 4 - aw, 8); p(bd, 36, aw, 12, 12, 8); p(12, 52, 4, 12, 4, 20); p(12, 36, 4, 12, 8, 20); }
+      p(56, 8, 8, 8, 4, 0);
+    }
+  }
+  let skinImg = null, skinSlim = false, vendoCostas = false;
+  async function mostrarBoneco(src, modelo) { try { skinImg = await carregar(src); skinSlim = modelo === 'slim'; desenharSkin($('boneco'), skinImg, skinSlim, vendoCostas); } catch { /* imagem inválida */ } }
+  $('girar').onclick = () => {
+    if (!skinImg) return; const b = $('boneco'); b.classList.add('vira');
+    setTimeout(() => { vendoCostas = !vendoCostas; desenharSkin(b, skinImg, skinSlim, vendoCostas); b.classList.remove('vira'); $('girar').textContent = vendoCostas ? 'Ver frente' : 'Ver costas'; }, 260);
+  };
+  async function mostrarRosto(src) {
+    try { const i = await carregar(src); const c = $('rosto').getContext('2d'); c.imageSmoothingEnabled = false; c.clearRect(0, 0, 8, 8);
+      c.drawImage(i, 8, 8, 8, 8, 0, 0, 8, 8); c.drawImage(i, 40, 8, 8, 8, 0, 0, 8, 8); } catch { /* sem rosto */ }
+  }
+
+  // ----- conta -----
+  let conta = null, modeloEscolhido = 'classic';
+  function definirConta(c) {
+    conta = c && !c.erro ? c : null;
+    $('nomeConta').textContent = conta ? conta.nome : 'Entrar';
+    $('subConta').textContent = conta ? 'Conta Microsoft' : 'Clique para entrar';
+    $('contaTxt').textContent = conta ? `Conectado como ${conta.nome}.` : 'Você ainda não entrou.';
+    $('saudacao').textContent = conta ? `Olá, ${conta.nome}` : 'QuimeraMC';
+    if (conta && conta.imagem) { mostrarRosto(conta.imagem); mostrarBoneco(conta.imagem, conta.modelo); $('rotuloSkin').textContent = 'Skin atual'; setModelo(conta.modelo); }
+    if (rankDados) pintarRanking();
+  }
+  $('conta').onclick = async () => { if (!conta) { $('subConta').textContent = 'Abrindo login...'; definirConta(await q.conta.entrar()); } };
+  $('sairConta').onclick = async () => { await q.conta.sair(); definirConta(null); $('rosto').getContext('2d').clearRect(0, 0, 8, 8); };
+  q.conta.salva().then(definirConta);
+
+  // ----- skin: escolher, prévia, aplicar -----
+  let previa = null;
+  function setModelo(m) { modeloEscolhido = m; document.querySelectorAll('#modelo button').forEach((b) => b.classList.toggle('on', b.dataset.m === m)); }
+  document.querySelectorAll('#modelo button').forEach((b) => b.onclick = () => { setModelo(b.dataset.m); if (previa) mostrarBoneco(previa, modeloEscolhido); else if (skinImg) { skinSlim = modeloEscolhido === 'slim'; desenharSkin($('boneco'), skinImg, skinSlim, vendoCostas); } });
+  const msgSkin = (t, tipo = '') => { $('msgSkin').textContent = t; $('msgSkin').className = tipo; };
+  $('escolher').onclick = async () => {
+    const r = await q.skin.escolher(); if (r.cancelado) return;
+    if (r.erro) { $('aplicar').disabled = true; return msgSkin(r.erro, 'erro'); }
+    previa = r.imagem; $('arq').textContent = r.nome; $('aplicar').disabled = false;
+    $('rotuloSkin').textContent = 'Prévia (ainda não aplicada)'; mostrarBoneco(previa, modeloEscolhido); msgSkin('');
+  };
+  $('aplicar').onclick = async () => {
+    $('aplicar').disabled = true; msgSkin('Enviando para a Mojang...');
+    const r = await q.skin.aplicar(modeloEscolhido);
+    if (r.erro) { $('aplicar').disabled = false; return msgSkin(r.erro, 'erro'); }
+    previa = null; $('arq').textContent = ''; msgSkin('Skin trocada! Aparece na próxima vez que você entrar no jogo.', 'ok'); aviso('Skin aplicada na sua conta!');
+    if (conta) { conta.imagem = r.imagem; conta.modelo = r.modelo; }
+    if (r.imagem) { mostrarRosto(r.imagem); mostrarBoneco(r.imagem, r.modelo); $('rotuloSkin').textContent = 'Skin atual'; }
+    if (!conta) definirConta(await q.conta.salva());
+  };
+
+  // ----- servidor + gráficos -----
+  const histPing = [], histOnl = [];
+  function grafico(canvas, dados, rgb) {
+    const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height; c.clearRect(0, 0, w, h);
+    if (dados.length < 2) return;
+    const max = Math.max(...dados, 1), min = Math.min(...dados, 0), span = Math.max(max - min, 1);
+    const pt = (v, i) => [i / (dados.length - 1) * w, h - 5 - (v - min) / span * (h - 14)];
+    c.beginPath(); dados.forEach((v, i) => { const [x, y] = pt(v, i); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+    c.strokeStyle = `rgb(${rgb})`; c.lineWidth = 2; c.lineJoin = 'round'; c.stroke();
+    c.lineTo(w, h); c.lineTo(0, h); c.closePath(); const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, `rgba(${rgb},.35)`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fill();
+  }
+  function desenharGraficos() { grafico($('gOnl'), histOnl, cA); grafico($('gPing'), histPing, cB); }
+  async function atualizarServidor() {
+    const s = await q.servidor();
+    $('ponto').className = 'ponto ' + (s.online ? 'on' : 'off');
+    $('srv').textContent = s.online ? `Servidor online · ${s.jogadores}/${s.max} jogadores` : 'Servidor offline no momento';
+    $('onl').textContent = s.online ? `${s.jogadores} / ${s.max}` : '-';
+    $('ping').textContent = s.online ? `${s.ms} ms` : '-';
+    if (s.online) { histPing.push(s.ms); histOnl.push(s.jogadores); if (histPing.length > 40) { histPing.shift(); histOnl.shift(); } desenharGraficos(); }
+  }
+  atualizarServidor(); setInterval(atualizarServidor, 15000);
+  $('copiarIp').onclick = async () => { try { await navigator.clipboard.writeText($('srvEnd').textContent || 'br1.xmxcloud.net:25583'); aviso('IP copiado!'); } catch { aviso('Não consegui copiar. IP: ' + $('srvEnd').textContent); } };
+
+  // ----- ranking -----
+  let rankDados = null, rankTipo = 'segundos';
+  const tempoTxt = (s) => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m} min`; };
+  const valorTxt = (j) => rankTipo === 'segundos' ? tempoTxt(j.segundos) : String(j[rankTipo]);
+  const nomeTipo = { segundos: 'jogado', kills: 'abates', mortes: 'mortes' };
+  async function carregarRanking() {
+    const r = await q.ranking();
+    if (r.erro) { if (!rankDados) $('rankConteudo').innerHTML = '<div class="vazio">Não consegui carregar o ranking agora.</div>'; return; }
+    rankDados = r.jogadores; pintarRanking();
+  }
+  function pintarRanking() {
+    const caixaR = $('rankConteudo'); caixaR.textContent = '';
+    const lista = [...rankDados].sort((a, b) => b[rankTipo] - a[rankTipo]).filter((j) => j[rankTipo] > 0 || rankTipo === 'segundos').slice(0, 30);
+    if (!lista.length) { caixaR.innerHTML = '<div class="vazio">Ninguém no ranking ainda. Seja o primeiro!</div>'; return; }
+    const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+    const lado = (j) => j.essencia ? Object.assign(el('span', 'lado ' + j.essencia, j.essencia)) : '';
+    const pod = el('div', 'podio');
+    [1, 0, 2].forEach((i) => {
+      const j = lista[i]; if (!j) { pod.append(el('div')); return; }
+      const d = el('div', `degrau p${i + 1}`); d.append(el('div', 'medalha', String(i + 1)));
+      const n = el('b', '', j.nick); if (j.essencia) n.append(lado(j)); d.append(n);
+      d.append(el('div', 'val', valorTxt(j)), el('small', '', nomeTipo[rankTipo])); pod.append(d);
+    });
+    caixaR.append(pod);
+    const ul = el('div', 'lista');
+    lista.slice(3).forEach((j, k) => {
+      const r = el('div', 'rank' + (conta && conta.nome.toLowerCase() === j.nick.toLowerCase() ? ' eu' : '')); r.style.animationDelay = `${k * 25}ms`;
+      const n = el('span', ''); n.append(document.createTextNode(j.nick)); if (j.essencia) n.append(lado(j));
+      r.append(el('span', 'pos', String(k + 4)), n, el('span', 'val', valorTxt(j))); ul.append(r);
+    });
+    caixaR.append(ul);
+  }
+  document.querySelectorAll('#abasRank button').forEach((b) => b.onclick = () => {
+    rankTipo = b.dataset.r; document.querySelectorAll('#abasRank button').forEach((x) => x.classList.toggle('on', x === b)); if (rankDados) pintarRanking();
+  });
+  setInterval(() => { if ($('aba-ranking').classList.contains('ativa')) carregarRanking(); }, 60000);
+
+  // ----- chat -----
+  const caixa = $('msgs'); let naoLidas = 0;
+  const cores = ['#c9a4ff', '#ffb27a', '#7fe3c1', '#ff9fb8', '#9fd0ff', '#f0e27a'];
+  const corDe = (n) => cores[[...String(n)].reduce((a, c) => a + c.charCodeAt(0), 0) % cores.length];
+  const NOMES = { jogo: 'Jogo', discord: 'Discord', launcher: 'Launcher' };
+  function addMsg(m) {
+    const perto = caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 60;
+    const d = document.createElement('div'); d.className = `msg o-${NOMES[m.origem] ? m.origem : 'evento'}` + (m.origem === 'evento' ? ' evento' : '') + (m.antigo ? ' antiga' : '');
+    const h = document.createElement('span'); h.className = 'hora'; h.textContent = new Date(m.ts || Date.now()).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    d.append(h);
+    if (m.origem === 'evento') d.append(document.createTextNode(m.texto));
+    else {
+      const t = document.createElement('span'); t.className = 'tag ' + (NOMES[m.origem] ? m.origem : 'jogo'); t.textContent = NOMES[m.origem] || 'Jogo';
+      const a = document.createElement('span'); a.className = 'quem'; a.style.color = corDe(m.autor); a.textContent = m.autor + ':';
+      d.append(t, a, document.createTextNode(' ' + m.texto));
+    }
+    caixa.append(d); while (caixa.children.length > 200) caixa.firstChild.remove();
+    if (perto) caixa.scrollTop = caixa.scrollHeight;
+    if (!m.antigo && !$('aba-chat').classList.contains('ativa')) { naoLidas++; $('novas').textContent = naoLidas > 9 ? '9+' : naoLidas; $('novas').classList.add('on'); }
+  }
+  q.chat.aoMensagem(addMsg);
+  q.chat.aoEstado((s) => { $('chatEstado').textContent = { ligado: 'ao vivo', conectando: 'conectando...', caiu: 'reconectando...' }[s] || s; $('chatEstado').style.color = s === 'ligado' ? 'var(--ok)' : ''; });
+  document.querySelectorAll('#abasChat button').forEach((b) => b.onclick = () => {
+    document.querySelectorAll('#abasChat button').forEach((x) => x.classList.toggle('on', x === b)); caixa.dataset.f = b.dataset.f; caixa.scrollTop = caixa.scrollHeight;
+  });
+  $('formChat').onsubmit = async (e) => {
+    e.preventDefault(); const t = $('digitar').value.trim(); if (!t) return;
+    $('enviarChat').disabled = true; $('chatAviso').textContent = '';
+    const r = await q.chat.enviar(t);
+    $('enviarChat').disabled = false;
+    if (r.erro) $('chatAviso').textContent = r.erro; else $('digitar').value = '';
+    $('digitar').focus();
+  };
+  q.chat.iniciar();
+
+  // ----- ajustes -----
+  q.ajustes.ler().then((a) => {
+    ajustes = { tema: a.tema, minimizar: a.minimizar, animacoes: a.animacoes, console: a.console }; aplicarTema();
+    $('srvEnd').textContent = a.servidor; const r = $('ram'); r.max = Math.max(2, a.ramTotal - 2); r.value = a.ram;
+    $('ramVal').textContent = a.ram + ' GB'; $('ramDica').textContent = `Seu PC tem ${a.ramTotal} GB. Mais memória evita travadas, mas deixe uns 4 GB livres para o Windows.`;
+  });
+  const salvar = async (parte) => { Object.assign(ajustes, parte); aplicarTema(); await q.ajustes.salvar(parte); };
+  $('ram').oninput = () => { $('ramVal').textContent = $('ram').value + ' GB'; };
+  $('ram').onchange = () => { q.ajustes.salvar({ ram: Number($('ram').value) }); aviso(`Memória do jogo: ${$('ram').value} GB`); };
+  document.querySelectorAll('.tema').forEach((b) => b.onclick = () => salvar({ tema: b.dataset.t }));
+  $('chMin').onclick = () => salvar({ minimizar: !ajustes.minimizar });
+  $('chAnim').onclick = () => salvar({ animacoes: !ajustes.animacoes });
+  $('chCons').onclick = () => salvar({ console: !ajustes.console });
+  $('abrirConsole').onclick = () => q.console();
+  $('pasta').onclick = () => q.pasta();
+  aplicarTema();
+
+  // ----- jogar -----
+  const botao = $('jogar'), texto = $('texto'), barra = $('progresso');
+  q.aoStatus((d) => {
     texto.textContent = d.texto; texto.className = d.erro ? 'erro' : '';
     if (typeof d.progresso === 'number') barra.style.width = `${Math.round(d.progresso * 100)}%`;
-    if (d.erro || /fechado/.test(d.texto)) botao.disabled = false;
+    barra.classList.toggle('vai', !d.erro && !/fechado|iniciado/.test(d.texto));
+    if (/^Verificando o modpack/.test(d.texto) && !conta) q.conta.salva().then(definirConta);
+    if (d.erro || /fechado/.test(d.texto)) { botao.disabled = false; barra.classList.remove('vai'); }
+    if (/iniciado/.test(d.texto)) { barra.style.width = '100%'; barra.classList.remove('vai'); }
   });
-  botao.onclick = () => { botao.disabled = true; barra.style.width = '0'; quimera.jogar(); };
+  botao.onclick = () => { botao.disabled = true; barra.style.width = '0'; q.jogar(); };
 </script>
