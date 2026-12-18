@@ -20,7 +20,7 @@
   "build": {
     "appId": "br.com.quimeramc.launcher",
     "productName": "QuimeraMC Launcher",
-    "files": ["main.js", "preload.js", "atualizador.js", "java.js", "config.json", "index.html"],
+    "files": ["main.js", "preload.js", "preload-console.js", "atualizador.js", "java.js", "config.json", "index.html", "console.html"],
     "win": { "signAndEditExecutable": false, "target": "portable" },
     "portable": { "artifactName": "QuimeraMC-Launcher.exe" }
   }
