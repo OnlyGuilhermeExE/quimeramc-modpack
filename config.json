@@ -1,0 +1,6 @@
+{
+  "manifestUrl": "https://github.com/OnlyGuilhermeExE/quimeramc-modpack/releases/latest/download/manifest.json",
+  "servidor": { "host": "br1.xmxcloud.net", "porta": 25583 },
+  "pastaJogo": ".quimeramc",
+  "memoria": { "min": "1G", "max": "4G" }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "quimeramc-launcher",
+  "version": "0.1.0",
+  "description": "Launcher aberto do QuimeraMC: atualiza o modpack sozinho e abre o jogo já no servidor.",
+  "main": "main.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "manifest": "node gerar-manifest.js",
+    "dist": "electron-builder --win portable"
+  },
+  "dependencies": {
+    "minecraft-launcher-core": "^3.18.2",
+    "msmc": "^5.0.5"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "br.com.quimeramc.launcher",
+    "productName": "QuimeraMC Launcher",
+    "files": ["main.js", "preload.js", "atualizador.js", "java.js", "config.json", "index.html"]
+  }
+}
