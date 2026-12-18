@@ -85,7 +85,8 @@ async function sincronizar(pastaJogo, origem, progresso = () => {}) {
       const alvo = seguro(pastaJogo, f.caminho);
       fs.mkdirSync(path.dirname(alvo), { recursive: true });
       const tmp = `${alvo}.baixando`;
-      if (local) fs.copyFileSync(path.join(origem, 'arquivos', f.sha1), tmp);
+      if (f.tamanho === 0) fs.writeFileSync(tmp, ''); // arquivo vazio: o GitHub não aceita upload dele
+      else if (local) fs.copyFileSync(path.join(origem, 'arquivos', f.sha1), tmp);
       else await baixar(`${manifest.urlBase}/${f.sha1}`, tmp);
       if ((await sha1(tmp)) !== f.sha1) { fs.unlinkSync(tmp); throw new Error(`Arquivo corrompido: ${f.caminho}`); }
       fs.renameSync(tmp, alvo);
