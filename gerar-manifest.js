@@ -18,7 +18,9 @@ const FORGE_ID = '1.7.10-Forge10.13.4.1614-1.7.10';
 const PASTAS = ['mods', 'coremods', 'config', 'scripts', 'structures', 'asm', 'blueprints'];
 // Pastas em que arquivos que NÃO estão na lista são apagados (mods antigos não podem ficar)
 const LIMPAR = ['mods', 'coremods'];
-const IGNORAR = [/\.rar$/i, /\.7z$/i, /\.log$/i, /^mods\/\.(.*)$/, /Thumbs\.db$/i, /\.DS_Store$/];
+const IGNORAR = [/\.rar$/i, /\.7z$/i, /\.log$/i, /^mods\/\.(.*)$/, /Thumbs\.db$/i, /\.DS_Store$/,
+  // fora do pacote: licença "todos os direitos reservados" ou origem desconhecida
+  /xaero/i, /(^|[\\/])fpsplus\.zip$/i];
 
 const sha1 = (arq) => new Promise((ok, erro) => {
   const h = crypto.createHash('sha1');
