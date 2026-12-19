@@ -1,6 +1,6 @@
 {
   "name": "quimeramc-launcher",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Launcher aberto do QuimeraMC: atualiza o modpack sozinho e abre o jogo já no servidor.",
   "main": "main.js",
   "license": "MIT",
