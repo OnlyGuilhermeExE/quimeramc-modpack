@@ -3,18 +3,18 @@
 Launcher **de código aberto** do servidor QuimeraMC (Minecraft 1.7.10 + Forge).
 Você clica em **Jogar**, ele atualiza o modpack, instala o Java 8 se precisar e abre o jogo já conectado ao servidor.
 
-> Status: **v0.4 (beta)**. Notícias, mods opcionais, reparar instalação, prints com envio ao Discord, perfis de desempenho, aviso de servidor online, ranking, skin, chat e console do jogo.
+> Status: **v0.4.1 (beta)**. Notícias, mods opcionais, reparar instalação, prints com envio ao Discord, perfis de desempenho, aviso de servidor online, ranking, skin, chat e console do jogo.
 
 ## Baixar e jogar
-1. Baixe o `QuimeraMC-Launcher.exe` na [página de Releases](https://github.com/OnlyGuilhermeExE/quimeramc-modpack/releases/tag/launcher-v0.4).
+1. Baixe o `QuimeraMC-Launcher.exe` na [página de Releases](https://github.com/OnlyGuilhermeExE/quimeramc-modpack/releases/tag/launcher-v0.4.1).
 2. Dê dois cliques. É um arquivo único, não instala nada.
 3. **Aviso do Windows:** como o programa ainda não tem assinatura digital (ela é paga), o Windows pode mostrar
    "O Windows protegeu o seu PC". Clique em **Mais informações** e depois em **Executar assim mesmo**.
    Se preferir não confiar, o código está aqui inteiro e você pode gerar o seu próprio `.exe` (veja abaixo).
 4. Clique em **Jogar** e entre com a sua conta Microsoft (precisa ter o Minecraft Java original).
 
-SHA-256 do `QuimeraMC-Launcher.exe` da v0.4, para você conferir:
-`6e8831507de0b8a696bf72f8da29df81c0d3575ff2e473ba0da158db3375f1e1`
+SHA-256 do `QuimeraMC-Launcher.exe` da v0.4.1, para você conferir:
+`4dcf173cd33fa80d0f2b8748402a7e3046844451cf0d4ad8a581c2a89194b5e5`
 (no PowerShell: `Get-FileHash QuimeraMC-Launcher.exe -Algorithm SHA256`)
 
 O jogo usa 10 GB de memória por padrão (limitado pela RAM do seu PC); ajuste no launcher, em **Ajustes**.
