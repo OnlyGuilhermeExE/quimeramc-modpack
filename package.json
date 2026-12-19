@@ -1,6 +1,6 @@
 {
   "name": "quimeramc-launcher",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Launcher aberto do QuimeraMC: atualiza o modpack sozinho e abre o jogo já no servidor.",
   "main": "main.js",
   "license": "MIT",
@@ -20,8 +20,8 @@
   "build": {
     "appId": "br.com.quimeramc.launcher",
     "productName": "QuimeraMC Launcher",
-    "files": ["main.js", "preload.js", "preload-console.js", "atualizador.js", "autoatualizar.js", "java.js", "config.json", "index.html", "console.html"],
-    "win": { "signAndEditExecutable": false, "target": "portable" },
+    "files": ["main.js", "preload.js", "preload-console.js", "atualizador.js", "autoatualizar.js", "java.js", "config.json", "index.html", "console.html", "icone.png"],
+    "win": { "icon": "icone.png", "signAndEditExecutable": false, "target": "portable" },
     "portable": { "artifactName": "QuimeraMC-Launcher.exe" }
   }
 }
