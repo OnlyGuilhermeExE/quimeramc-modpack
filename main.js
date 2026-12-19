@@ -396,9 +396,14 @@ const mcPerfil = async (mc) => {
 const dataUrl = (buf) => `data:image/png;base64,${Buffer.from(buf).toString('base64')}`;
 async function skinDoPerfil(p) {
   const ativa = (p.skins || []).find((x) => x.state === 'ACTIVE') || (p.skins || [])[0];
-  if (!ativa || !/^https:\/\/textures\.minecraft\.net\//.test(ativa.url)) return { imagem: null, modelo: 'classic' };
-  const img = Buffer.from(await (await fetch(ativa.url)).arrayBuffer());
-  return { imagem: dataUrl(img), modelo: ativa.variant === 'SLIM' ? 'slim' : 'classic' };
+  // A Mojang devolve o endereço como http://textures.minecraft.net/...; aceitamos e baixamos por https
+  const url = ativa && typeof ativa.url === 'string' ? ativa.url.replace(/^http:\/\//i, 'https://') : '';
+  if (!/^https:\/\/textures\.minecraft\.net\//.test(url)) return { imagem: null, modelo: 'classic' };
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return { imagem: dataUrl(Buffer.from(await r.arrayBuffer())), modelo: ativa.variant === 'SLIM' ? 'slim' : 'classic' };
+  } catch { return { imagem: null, modelo: 'classic' }; }
 }
 // Conta já salva: mostra o nick sem abrir janela de login
 ipcMain.handle('conta:salva', async () => {
