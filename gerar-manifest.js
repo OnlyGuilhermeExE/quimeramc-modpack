@@ -37,6 +37,10 @@ function listar(dir, base = '') {
   return r;
 }
 
+// Mods opcionais: arquivo opcionais.json ao lado deste script, ex.:
+// [{ "id": "minimapa", "nome": "Minimapa", "descricao": "...", "padrao": true, "contem": ["mods/Xaero"] }]
+const OPCIONAIS = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'opcionais.json'), 'utf8')); } catch { return []; } })();
+
 (async () => {
   const entradas = []; // { origem (absoluta), destino (relativo à pasta do jogo) }
   for (const p of PASTAS) {
@@ -58,12 +62,16 @@ function listar(dir, base = '') {
     const tamanho = fs.statSync(e.origem).size;
     const alvo = path.join(saida, 'arquivos', hash);
     if (!fs.existsSync(alvo)) fs.copyFileSync(e.origem, alvo);
-    arquivos.push({ caminho: e.destino, sha1: hash, tamanho });
+    const item = { caminho: e.destino, sha1: hash, tamanho };
+    const grupo = OPCIONAIS.find((o) => (o.contem || []).some((s) => e.destino.toLowerCase().includes(String(s).toLowerCase())));
+    if (grupo) item.opcional = grupo.id;
+    arquivos.push(item);
   }
   arquivos.sort((a, b) => a.caminho.localeCompare(b.caminho));
   const manifest = {
     nome: 'QuimeraMC', versao, minecraft: '1.7.10', forge: FORGE_ID, java: 8,
     servidor: 'br1.xmxcloud.net:25583', urlBase: urlBase.replace(/\/$/, ''), limpar: LIMPAR, arquivos,
+    opcionais: OPCIONAIS.map(({ id, nome, descricao, padrao }) => ({ id, nome, descricao, padrao: padrao !== false })),
   };
   fs.writeFileSync(path.join(saida, 'manifest.json'), JSON.stringify(manifest, null, 2));
   const total = arquivos.reduce((a, f) => a + f.tamanho, 0);
