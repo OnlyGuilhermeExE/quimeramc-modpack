@@ -62,8 +62,29 @@ function listarArquivos(dir, base = '') {
 }
 
 // origem: URL do manifest.json (https) ou pasta com saida do gerar-manifest.js
-async function sincronizar(pastaJogo, origem, progresso = () => {}) {
-  const manifest = await lerManifest(origem);
+// Mods opcionais: no manifest, `opcionais` descreve cada grupo e cada arquivo do grupo traz `opcional: "<id>"`.
+// Os grupos que o jogador desligou (opcoes.desativados) saem da lista e, por isso, são removidos da pasta.
+function filtrar(manifest, opcoes = {}) {
+  const off = new Set(opcoes.desativados || []);
+  return { ...manifest, arquivos: manifest.arquivos.filter((f) => !(f.opcional && off.has(f.opcional))) };
+}
+
+// Só compara (não baixa nada nem apaga): diz o que mudaria na próxima vez que o jogador clicar em Jogar
+async function comparar(pastaJogo, origem, opcoes = {}) {
+  const manifest = filtrar(await lerManifest(origem), opcoes);
+  const novos = [], mudados = [], removidos = [];
+  for (const f of manifest.arquivos) {
+    const alvo = seguro(pastaJogo, f.caminho);
+    if (!fs.existsSync(alvo)) { novos.push(f.caminho); continue; }
+    if (fs.statSync(alvo).size !== f.tamanho || (await sha1(alvo)) !== f.sha1) mudados.push(f.caminho);
+  }
+  const desejados = new Set(manifest.arquivos.map((f) => f.caminho));
+  for (const p of manifest.limpar || []) for (const rel of listarArquivos(path.join(pastaJogo, p), p)) if (!desejados.has(rel)) removidos.push(rel);
+  return { versao: manifest.versao, novos, mudados, removidos, opcionais: manifest.opcionais || [] };
+}
+
+async function sincronizar(pastaJogo, origem, progresso = () => {}, opcoes = {}) {
+  const manifest = filtrar(await lerManifest(origem), opcoes);
   const local = !ehUrl(origem);
   fs.mkdirSync(pastaJogo, { recursive: true });
 
@@ -103,7 +124,7 @@ async function sincronizar(pastaJogo, origem, progresso = () => {}) {
       if (!desejados.has(rel)) { fs.unlinkSync(seguro(pastaJogo, rel)); removidos.push(rel); }
     }
   }
-  return { versao: manifest.versao, baixados: pendentes.length, removidos, manifest };
+  return { versao: manifest.versao, baixados: pendentes.length, removidos, manifest, refeitos: pendentes.map((f) => f.caminho) };
 }
 
-module.exports = { sincronizar, lerManifest };
+module.exports = { sincronizar, lerManifest, comparar };
