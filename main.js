@@ -42,7 +42,27 @@ function status(texto, extra = {}) {
   if (texto !== ultimoStatus && !/^(Baixando mods|Preparando o jogo)/.test(texto)) { ultimoStatus = texto; escreverConsole(`[launcher] ${texto}`); }
 }
 
-app.whenReady().then(() => {
+// Pequena janela de "atualizando o launcher" (só aparece se houver versão nova)
+async function atualizarLauncher() {
+  let aviso = null;
+  const html = '<body style="margin:0;background:#0e0a16;color:#eee;font:15px Segoe UI,sans-serif;display:flex;flex-direction:column;justify-content:center;height:100vh;padding:0 28px;box-sizing:border-box;-webkit-app-region:drag"><div id=t>Procurando atualização...</div><div style="margin-top:14px;height:8px;background:#2a2238;border-radius:4px;overflow:hidden"><div id=b style="height:100%;width:0;background:linear-gradient(90deg,#8b5cf6,#f59e0b)"></div></div></body>';
+  const avisar = (d) => {
+    if (!aviso) {
+      aviso = new BrowserWindow({ width: 420, height: 130, frame: false, resizable: false, backgroundColor: '#0e0a16', alwaysOnTop: true, webPreferences: { sandbox: true, contextIsolation: true } });
+      aviso.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+    }
+    if (d.erro || d.fim) return;
+    const js = `document.getElementById('t').textContent=${JSON.stringify(d.texto)};document.getElementById('b').style.width='${Math.round((d.progresso || 0) * 100)}%'`;
+    aviso.webContents.executeJavaScript(js).catch(() => {});
+  };
+  let iniciou = false;
+  try { iniciou = await require('./autoatualizar').verificar(avisar); } catch { iniciou = false; }
+  if (aviso && !aviso.isDestroyed()) aviso.destroy();
+  return iniciou;
+}
+
+app.whenReady().then(async () => {
+  if (await atualizarLauncher()) { app.quit(); return; }
   janela = new BrowserWindow({
     width: 1120, height: 720, resizable: false, frame: false, backgroundColor: '#0e0a16', title: 'QuimeraMC Launcher',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
