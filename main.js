@@ -4,6 +4,8 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const config = require('./config.json');
+const ICONE = path.join(__dirname, 'icone.png'); // logo da QuimeraMC (barra de tarefas, janelas e bandeja)
+const logoBandeja = () => { try { const i = require('electron').nativeImage.createFromPath(ICONE); return i.isEmpty() ? null : i.resize({ width: 32, height: 32 }); } catch { return null; } };
 const { sincronizar } = require('./atualizador');
 const { garantirJava } = require('./java');
 
@@ -24,7 +26,7 @@ function escreverConsole(texto) {
 function abrirConsole() {
   if (janelaConsole && !janelaConsole.isDestroyed()) { janelaConsole.show(); janelaConsole.focus(); return; }
   janelaConsole = new BrowserWindow({
-    width: 900, height: 520, minWidth: 520, minHeight: 280, backgroundColor: '#0c0a12', title: 'QuimeraMC - Console', autoHideMenuBar: true,
+    icon: ICONE, width: 900, height: 520, minWidth: 520, minHeight: 280, backgroundColor: '#0c0a12', title: 'QuimeraMC - Console', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload-console.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   janelaConsole.setMenu(null);
@@ -48,7 +50,7 @@ async function atualizarLauncher() {
   const html = '<body style="margin:0;background:#0e0a16;color:#eee;font:15px Segoe UI,sans-serif;display:flex;flex-direction:column;justify-content:center;height:100vh;padding:0 28px;box-sizing:border-box;-webkit-app-region:drag"><div id=t>Procurando atualização...</div><div style="margin-top:14px;height:8px;background:#2a2238;border-radius:4px;overflow:hidden"><div id=b style="height:100%;width:0;background:linear-gradient(90deg,#8b5cf6,#f59e0b)"></div></div></body>';
   const avisar = (d) => {
     if (!aviso) {
-      aviso = new BrowserWindow({ width: 420, height: 130, frame: false, resizable: false, backgroundColor: '#0e0a16', alwaysOnTop: true, webPreferences: { sandbox: true, contextIsolation: true } });
+      aviso = new BrowserWindow({ icon: ICONE, width: 420, height: 130, frame: false, resizable: false, backgroundColor: '#0e0a16', alwaysOnTop: true, webPreferences: { sandbox: true, contextIsolation: true } });
       aviso.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
     }
     if (d.erro || d.fim) return;
@@ -64,7 +66,7 @@ async function atualizarLauncher() {
 app.whenReady().then(async () => {
   if (await atualizarLauncher()) { app.quit(); return; }
   janela = new BrowserWindow({
-    width: 1120, height: 720, resizable: false, frame: false, backgroundColor: '#0e0a16', title: 'QuimeraMC Launcher',
+    icon: ICONE, width: 1120, height: 720, resizable: false, frame: false, backgroundColor: '#0e0a16', title: 'QuimeraMC Launcher',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   janela.loadFile('index.html');
@@ -86,19 +88,163 @@ function lerAjustes() {
   let a = {};
   try { a = JSON.parse(fs.readFileSync(arquivoAjustes(), 'utf8')); } catch { /* sem ajustes ainda */ }
   const ram = Math.min(Math.max(2, Number(a.ram) || ramPadrao()), Math.max(2, ramTotalGB() - 2));
-  return { ram, tema: TEMAS.includes(a.tema) ? a.tema : 'auto', minimizar: a.minimizar !== false, animacoes: a.animacoes !== false, console: a.console !== false };
+  return {
+    ram, tema: TEMAS.includes(a.tema) ? a.tema : 'auto', minimizar: a.minimizar !== false, animacoes: a.animacoes !== false, console: a.console !== false,
+    avisarServidor: a.avisarServidor !== false, perfil: PERFIS[a.perfil] ? a.perfil : 'manual',
+    desativados: Array.isArray(a.desativados) ? a.desativados.filter((x) => /^[\w-]{1,40}$/.test(x)).slice(0, 100) : [],
+  };
+}
+// Perfis de desempenho: memória e opções de vídeo do jogo (renderDistance em chunks)
+const PERFIS = {
+  fraco: { ram: 4, opcoes: { renderDistance: 4, fancyGraphics: 'false', particles: 2 } },
+  medio: { ram: 6, opcoes: { renderDistance: 8, fancyGraphics: 'true', particles: 1 } },
+  forte: { ram: 10, opcoes: { renderDistance: 12, fancyGraphics: 'true', particles: 0 } },
+};
+function escreverOpcoes(opcoes) {
+  const arq = path.join(pastaJogo, 'options.txt');
+  let linhas = [];
+  try { linhas = fs.readFileSync(arq, 'utf8').split(/\r?\n/).filter((l) => l !== ''); } catch { /* ainda não existe */ }
+  for (const [k, v] of Object.entries(opcoes)) {
+    const i = linhas.findIndex((l) => l.startsWith(`${k}:`));
+    if (i >= 0) linhas[i] = `${k}:${v}`; else linhas.push(`${k}:${v}`);
+  }
+  fs.mkdirSync(pastaJogo, { recursive: true });
+  fs.writeFileSync(arq, linhas.join('\n') + '\n');
 }
 ipcMain.handle('ajustes:ler', () => ({ ...lerAjustes(), ramTotal: ramTotalGB(), servidor: `${config.servidor.host}:${config.servidor.porta}` }));
 ipcMain.handle('ajustes:salvar', (_e, novo) => {
   const atual = lerAjustes();
   const a = { ...atual };
-  if (novo && Number.isFinite(Math.round(Number(novo.ram))) && novo.ram !== undefined) a.ram = Math.round(Number(novo.ram));
+  if (novo && Number.isFinite(Math.round(Number(novo.ram))) && novo.ram !== undefined) { a.ram = Math.round(Number(novo.ram)); a.perfil = 'manual'; }
   if (novo && TEMAS.includes(novo.tema)) a.tema = novo.tema;
   if (novo && typeof novo.minimizar === 'boolean') a.minimizar = novo.minimizar;
   if (novo && typeof novo.animacoes === 'boolean') a.animacoes = novo.animacoes;
   if (novo && typeof novo.console === 'boolean') a.console = novo.console;
+  if (novo && typeof novo.avisarServidor === 'boolean') a.avisarServidor = novo.avisarServidor;
+  if (novo && Array.isArray(novo.desativados)) a.desativados = novo.desativados;
+  if (novo && (novo.perfil === 'manual' || PERFIS[novo.perfil])) a.perfil = novo.perfil;
   fs.writeFileSync(arquivoAjustes(), JSON.stringify(a));
   return lerAjustes();
+});
+// Perfil de desempenho: um clique ajusta a RAM e as opções de vídeo do jogo
+ipcMain.handle('perfil:aplicar', (_e, nome) => {
+  const p = PERFIS[nome];
+  if (!p) return { erro: 'Perfil desconhecido.' };
+  try {
+    const ram = Math.max(2, Math.min(p.ram, ramTotalGB() - 2));
+    escreverOpcoes(p.opcoes);
+    fs.writeFileSync(arquivoAjustes(), JSON.stringify({ ...lerAjustes(), ram, perfil: nome }));
+    return { ok: true, ...lerAjustes() };
+  } catch (e) { return { erro: e.message }; }
+});
+
+// ---------- modpack: o que mudou, mods opcionais e reparo ----------
+const { comparar } = require('./atualizador');
+ipcMain.handle('modpack:info', async () => {
+  try {
+    const off = lerAjustes().desativados;
+    const c = await comparar(pastaJogo, config.manifestUrl, { desativados: off });
+    const nome = (p) => path.basename(p).replace(/\.(jar|zip|disabled)$/i, '');
+    return {
+      versao: c.versao, novos: c.novos.map(nome).slice(0, 80), mudados: c.mudados.map(nome).slice(0, 80), removidos: c.removidos.map(nome).slice(0, 80),
+      opcionais: c.opcionais.map((o) => ({ id: o.id, nome: o.nome, descricao: o.descricao || '', ativo: !off.includes(o.id) })),
+    };
+  } catch (e) { return { erro: e.message }; }
+});
+ipcMain.handle('opcional:definir', (_e, id, ativo) => {
+  if (!/^[\w-]{1,40}$/.test(String(id))) return { erro: 'Mod inválido.' };
+  const off = new Set(lerAjustes().desativados);
+  if (ativo) off.delete(id); else off.add(id);
+  fs.writeFileSync(arquivoAjustes(), JSON.stringify({ ...lerAjustes(), desativados: [...off] }));
+  return { ok: true };
+});
+// Reparar: confere TODOS os arquivos pelo hash, baixa de novo o que estiver quebrado e refaz o Minecraft base
+ipcMain.handle('reparar', async () => {
+  if (jogando) return { erro: 'Feche o jogo antes de reparar.' };
+  jogando = true;
+  try {
+    status('Reparando: conferindo todos os arquivos...');
+    const r = await sincronizar(pastaJogo, config.manifestUrl, (p) => status(
+      p.fase === 'baixando' ? `Reparando: baixando (${p.atual}/${p.total})` : 'Reparando: conferindo arquivos...',
+      { progresso: p.total ? p.atual / p.total : 0 }), { desativados: lerAjustes().desativados });
+    try { fs.rmSync(path.join(pastaJogo, 'versions', '1.7.10', '1.7.10.jar'), { force: true }); } catch { /* em uso */ }
+    status('Reparando: refazendo o Minecraft 1.7.10...');
+    await prepararJars(r.manifest.forge);
+    status(`Reparo concluído: ${r.refeitos.length} arquivo(s) refeito(s).`);
+    return { ok: true, refeitos: r.refeitos.length, lista: r.refeitos.slice(0, 20) };
+  } catch (e) { status(`Erro no reparo: ${e.message}`, { erro: true }); return { erro: e.message }; }
+  finally { jogando = false; }
+});
+
+// ---------- notícias do Discord (via bot) ----------
+const urlBot = (rota) => { const u = new URL(config.chatUrl); u.pathname = rota; u.search = ''; return u; };
+ipcMain.handle('noticias', async () => {
+  try {
+    const r = await fetch(urlBot('/api/noticias'), { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const j = await r.json();
+    return { itens: (j.itens || []).slice(0, 8).map((n) => ({ titulo: String(n.titulo || ''), texto: String(n.texto || ''), autor: String(n.autor || ''), data: Number(n.data) || 0 })) };
+  } catch (e) { return { erro: e.message }; }
+});
+
+// ---------- capturas de tela ----------
+const pastaPrints = () => path.join(pastaJogo, 'screenshots');
+const nomePrintOk = (n) => typeof n === 'string' && /^[\w .()\-]{1,120}\.(png|jpg|jpeg)$/i.test(n);
+ipcMain.handle('prints:listar', () => {
+  try {
+    const { nativeImage } = require('electron');
+    const arqs = fs.readdirSync(pastaPrints()).filter(nomePrintOk)
+      .map((n) => ({ n, t: fs.statSync(path.join(pastaPrints(), n)).mtimeMs })).sort((a, b) => b.t - a.t).slice(0, 24);
+    return { itens: arqs.map((a) => {
+      const img = nativeImage.createFromPath(path.join(pastaPrints(), a.n));
+      return { nome: a.n, data: a.t, mini: img.isEmpty() ? null : img.resize({ width: 320 }).toDataURL() };
+    }) };
+  } catch { return { itens: [] }; }
+});
+ipcMain.handle('prints:pasta', () => { fs.mkdirSync(pastaPrints(), { recursive: true }); return require('electron').shell.openPath(pastaPrints()); });
+ipcMain.handle('prints:abrir', (_e, n) => { if (nomePrintOk(n)) return require('electron').shell.openPath(path.join(pastaPrints(), n)); });
+ipcMain.handle('prints:enviar', async (_e, n) => {
+  try {
+    if (!nomePrintOk(n)) return { erro: 'Arquivo inválido.' };
+    const { nativeImage } = require('electron');
+    let img = nativeImage.createFromPath(path.join(pastaPrints(), n));
+    if (img.isEmpty()) return { erro: 'Não consegui abrir a imagem.' };
+    if (img.getSize().width > 1280) img = img.resize({ width: 1280 });
+    const jpg = img.toJPEG(82);
+    const mc = await entrar(); const auth = mc.mclc();
+    const { desafio } = await (await fetch(urlBot('/api/chat/desafio'))).json();
+    const j = await fetch('https://sessionserver.mojang.com/session/minecraft/join', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessToken: auth.access_token, selectedProfile: auth.uuid, serverId: desafio }) });
+    if (j.status !== 204) throw new Error('A Mojang não confirmou a sua sessão. Tente entrar de novo.');
+    const r = await fetch(urlBot('/api/chat/print'), { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nick: auth.name, desafio, imagem: jpg.toString('base64') }) });
+    const d = await r.json().catch(() => ({}));
+    return r.ok ? { ok: true } : { erro: d.erro || `Erro ${r.status}` };
+  } catch (e) { return { erro: e.message }; }
+});
+
+// ---------- relatório de erro (sem dados sensíveis) ----------
+function limpar(t) {
+  return String(t)
+    .replace(/--accessToken\s+\S+/gi, '--accessToken ***').replace(/eyJ[\w.-]{20,}/g, '***token***')
+    .replace(/(access_?token|refresh_?token|session|authorization)(["'=: ]+)[\w.\-]{16,}/gi, '$1$2***')
+    .replace(/--uuid\s+[0-9a-f-]{32,36}/gi, '--uuid ***').replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '********-uuid')
+    .replace(/([A-Za-z]:\\Users\\)[^\\\s"']+/g, '$1***').replace(/(\/Users\/|\/home\/)[^\/\s"']+/g, '$1***')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '***@***');
+}
+ipcMain.handle('erro:relatorio', () => {
+  try {
+    let log = '';
+    try { log = fs.readFileSync(path.join(pastaJogo, 'launcher.log'), 'utf8'); } catch { /* sem log ainda */ }
+    if (!log) log = linhasConsole.join('\n');
+    const os = require('os');
+    const cab = [`QuimeraMC Launcher ${app.getVersion()} | ${os.type()} ${os.release()} | RAM ${ramTotalGB()} GB | jogo: ${lerAjustes().ram} GB`,
+      `Servidor: ${config.servidor.host}:${config.servidor.porta}`, `Gerado em ${new Date().toISOString()}`, '--- últimas linhas ---'].join('\n');
+    const texto = limpar(`${cab}\n${log.split(/\r?\n/).slice(-300).join('\n')}`);
+    require('electron').clipboard.writeText(texto);
+    try { fs.writeFileSync(path.join(pastaJogo, 'relatorio-erro.txt'), texto); } catch { /* só a área de transferência */ }
+    return { ok: true, linhas: texto.split('\n').length };
+  } catch (e) { return { erro: e.message }; }
 });
 // Ranking público do bot (tempo jogado, abates, mortes e essência de cada jogador)
 ipcMain.handle('ranking', async () => {
@@ -144,6 +290,53 @@ function pingServidor() {
   });
 }
 ipcMain.handle('servidor:status', pingServidor);
+
+// ---------- bandeja do sistema + aviso quando o servidor volta ----------
+// Com o launcher escondido durante o jogo, o ícone da bandeja é o caminho de volta.
+let bandeja = null;
+function iconeBandeja() {
+  // PNG 32x32 gerado na hora (círculo roxo com miolo laranja), sem depender de arquivo de imagem
+  const zlib = require('zlib'); const T = 32;
+  const crcT = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (b) => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const bloco = (tipo, dados) => { const t = Buffer.from(tipo); const l = Buffer.alloc(4); l.writeUInt32BE(dados.length); const c = Buffer.alloc(4); c.writeUInt32BE(crc(Buffer.concat([t, dados]))); return Buffer.concat([l, t, dados, c]); };
+  const cru = Buffer.alloc((T * 4 + 1) * T);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const d = Math.hypot(x - 15.5, y - 15.5), o = y * (T * 4 + 1) + 1 + x * 4;
+    const [r, g, b] = d < 6 ? [255, 138, 61] : [165, 107, 255];
+    if (d <= 15) { cru[o] = r; cru[o + 1] = g; cru[o + 2] = b; cru[o + 3] = 255; }
+  }
+  for (let y = 0; y < T; y++) cru[y * (T * 4 + 1)] = 0;
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(T, 0); ihdr.writeUInt32BE(T, 4); ihdr[8] = 8; ihdr[9] = 6;
+  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), bloco('IHDR', ihdr), bloco('IDAT', zlib.deflateSync(cru)), bloco('IEND', Buffer.alloc(0))]);
+  return require('electron').nativeImage.createFromBuffer(png);
+}
+function mostrarJanela() { if (janela && !janela.isDestroyed()) { if (janela.isMinimized()) janela.restore(); janela.show(); janela.focus(); } }
+function criarBandeja() {
+  try {
+    const { Tray, Menu } = require('electron');
+    bandeja = new Tray(logoBandeja() || iconeBandeja());
+    bandeja.setToolTip('QuimeraMC Launcher');
+    bandeja.setContextMenu(Menu.buildFromTemplate([
+      { label: 'Abrir o launcher', click: mostrarJanela }, { label: 'Console do jogo', click: () => abrirConsole() },
+      { type: 'separator' }, { label: 'Sair', click: () => app.quit() },
+    ]));
+    bandeja.on('click', mostrarJanela);
+  } catch { /* sem bandeja: tudo continua funcionando */ }
+}
+let servidorEstava = null; // null = ainda não sabemos
+function vigiarServidor() {
+  const olhar = async () => {
+    const s = await pingServidor();
+    if (servidorEstava === false && s.online && lerAjustes().avisarServidor) {
+      try { const { Notification } = require('electron'); const n = new Notification({ title: 'QuimeraMC', body: 'O servidor voltou e já está online. Bom jogo!' }); n.on('click', mostrarJanela); n.show(); } catch { /* sem notificações */ }
+    }
+    servidorEstava = s.online;
+    if (bandeja && !bandeja.isDestroyed()) bandeja.setToolTip(`QuimeraMC · ${s.online ? `online (${s.jogadores}/${s.max})` : 'servidor offline'}`);
+  };
+  olhar(); setInterval(olhar, 30000);
+}
+app.whenReady().then(() => { criarBandeja(); vigiarServidor(); });
 
 // ---------- chat ao vivo (jogo + Discord) ----------
 // Recebe as mensagens por SSE do bot. O launcher nunca tem o token do bot; só lê, e para falar
@@ -342,7 +535,7 @@ ipcMain.handle('jogar', async () => {
     status('Verificando o modpack...');
     const r = await sincronizar(pastaJogo, config.manifestUrl, (p) => status(
       p.fase === 'baixando' ? `Baixando mods (${p.atual}/${p.total})` : 'Verificando arquivos...',
-      { progresso: p.total ? p.atual / p.total : 0 }));
+      { progresso: p.total ? p.atual / p.total : 0 }), { desativados: lerAjustes().desativados });
     status(`Modpack ${r.versao} pronto${r.baixados ? ` (${r.baixados} arquivos atualizados)` : ''}.`);
 
     const java = await garantirJava(path.join(pastaJogo, '..', `${config.pastaJogo}-runtime`), (t) => status(t));
