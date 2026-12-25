@@ -5,6 +5,8 @@ Você clica em **Jogar**, ele atualiza o modpack, instala o Java 8 se precisar e
 
 > Status: **v0.4.1 (beta)**. Notícias, mods opcionais, reparar instalação, prints com envio ao Discord, perfis de desempenho, aviso de servidor online, ranking, skin, chat e console do jogo.
 
+> **A partir da versão 0.9.0** o launcher é feito em Rust e o código está em [launcher-rust/](launcher-rust/). Os arquivos na raiz são do launcher anterior (0.8).
+
 ## Baixar e jogar
 1. Baixe o `QuimeraMC-Launcher.exe` na [página de Releases](https://github.com/OnlyGuilhermeExE/quimeramc-modpack/releases/tag/launcher-v0.4.1).
 2. Dê dois cliques. É um arquivo único, não instala nada.
